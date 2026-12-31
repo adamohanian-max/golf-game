@@ -143,14 +143,6 @@ body.has-chat #toast { top: calc(var(--sat) + 18% + 62px); }
   backdrop-filter: blur(var(--blur-md));
   border-top: 1px solid var(--border-edge);
 }
-#chat-bar { flex-wrap: wrap; }
-#chat-terms {
-  flex: 0 0 100%;
-  font-size: var(--t-micro);
-  color: var(--text-muted);
-}
-#chat-terms.hidden { display: none; }
-#chat-terms a { color: var(--brass-bright); }
 #chat-text {
   flex: 1 1 auto;
   min-width: 0;
@@ -283,18 +275,6 @@ body.chat-open #live-turn { display: none !important; }
 }
 .cl-txt { font-size: var(--t-cap); color: var(--text); overflow-wrap: anywhere; }
 .cl-row.cl-mine .cl-txt { color: var(--text-muted); }
-.cl-acts { margin-left: auto; display: flex; gap: var(--s-2); flex-shrink: 0; }
-.cl-report, .cl-block, .cl-unblock {
-  background: none;
-  border: 1px solid var(--border-hair);
-  border-radius: 999px;
-  padding: 1px 8px;
-  font-size: var(--t-micro);
-  color: var(--text-muted);
-  cursor: pointer;
-}
-.cl-done { font-size: var(--t-micro); color: var(--text-faint); }
-.cl-foot { font-size: var(--t-micro); color: var(--text-faint); text-align: center; padding-top: var(--s-2); }
 .cl-empty {
   font-size: var(--t-cap);
   color: var(--text-faint);
