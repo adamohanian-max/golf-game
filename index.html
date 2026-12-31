@@ -20,7 +20,7 @@
   <link rel="stylesheet" href="css/modals.css?v=83">
   <link rel="stylesheet" href="css/tournament.css?v=60">
   <link rel="stylesheet" href="css/tour.css?v=13">
-  <link rel="stylesheet" href="css/chat.css?v=3">
+  <link rel="stylesheet" href="css/chat.css?v=4">
 
   <!-- three.js, vendored locally (no CDN — Capacitor runs offline behind a strict CSP).
        Powers the Four Oaks 3D course renderer only; every other course stays 2D canvas. -->
@@ -237,6 +237,7 @@
   <div id="chat-stack" class="hidden"></div>
   <button id="chat-send-btn" class="hidden" aria-label="Send a message"><span class="ic ic-chat"></span></button>
   <div id="chat-bar" class="hidden">
+    <div id="chat-terms" class="hidden">Be kind. Abuse gets you removed. By chatting you agree to the <a href="terms.html" target="_blank" rel="noopener">Terms</a>.</div>
     <input id="chat-text" type="text" maxlength="100" autocomplete="off"
            autocapitalize="sentences" enterkeyhint="send" placeholder="Say something…">
     <span id="chat-count">100</span>
@@ -923,6 +924,6 @@
        script so it is also require()-able by tools/ball_calibrate.mjs — the
        calibration gate runs the exact code the browser flies. -->
   <script defer src="ballistics.js?v=5"></script>
-  <script defer src="game.js?v=415"></script>
+  <script defer src="game.js?v=416"></script>
 </body>
 </html>

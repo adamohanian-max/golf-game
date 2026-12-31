@@ -17440,8 +17440,10 @@ function chatInitials(name) {
 function chatSay(o) {
   const text = String((o && o.text) || "").trim();
   if (!text || !elChatStack) return null;
-  _chatLog.push({ who: o.mine ? (getPlayerName() || "You") : (o.who || ""),
-                  text, mine: !!o.mine, at: Date.now() });
+  const entry = { who: o.mine ? (getPlayerName() || "You") : (o.who || ""),
+                  text, mine: !!o.mine, at: Date.now() };
+  if (o.rid != null) { entry.id = o.rid; entry.uid = o.uid || null; entry.name = o.who; entry.matchId = o.matchId; entry.key = o.key; }
+  _chatLog.push(entry);
   while (_chatLog.length > CHAT.logMax) _chatLog.shift();
   _chatLastAt = performance.now();
 
@@ -17453,6 +17455,7 @@ function chatSay(o) {
     `<span class="ch-av" style="--bav:${esc(o.color || "var(--accent)")}">${esc(o.ini || chatInitials(o.who))}</span>`;
   b.innerHTML = av + `<div class="ch-body">${esc(text)}` +
     (o.mine ? '<span class="ch-tick">&#10003;</span>' : "") + "</div>";
+  b._log = entry;                       // so sendChat can swap in the server-filtered text
   elChatStack.appendChild(b);
   requestAnimationFrame(() => b.classList.add("ch-in"));
   while (elChatStack.children.length > CHAT.maxBubbles) elChatStack.removeChild(elChatStack.firstChild);
@@ -17501,11 +17504,24 @@ async function sendChat(raw) {
     const rows = await r.json().catch(() => []);
     (rows || []).forEach((row) => { if (row && row.id != null) _chatSeen.add(row.id); });
     if (bub) bub.classList.remove("ch-pending");
+    const sv = rows && rows[0] && rows[0].body;
+    if (bub && typeof sv === "string" && sv !== body) {
+      const bb = bub.querySelector(".ch-body"), tick = bub.querySelector(".ch-tick");
+      if (bb) { bb.textContent = sv; if (tick) bb.appendChild(tick); }
+      if (bub._log) bub._log.text = sv;
+    }
   } catch (e) {
     if (bub) { bub.classList.remove("ch-pending"); bub.classList.add("ch-failed"); }
     console.warn("chat send failed:", e);
   }
 }
+
+// shortcut: guests are blocked by lowercase name, so a guest who renames escapes
+// it; upgrade = server-side blocks keyed on a device id.
+function chatBlockKey(row) {
+  return row.user_id ? "u:" + row.user_id : "n:" + String(row.player_name || "").toLowerCase();
+}
+function chatBlockedMap() { return lsGet("golf.chatBlocked", {}) || {}; }
 
 function onChatRows(rows) {
   if (!rows || !rows.length) return;
@@ -17527,8 +17543,11 @@ function onChatRows(rows) {
                          : String(row.player_name || "").toLowerCase() === myName;
       if (isMine) return;                 // already on screen from the optimistic echo
       if (!chatEnabled) return;
+      const key = chatBlockKey(row);
+      if (chatBlockedMap()[key]) return;  // blocked: seen-banked above, never shown
       chatSay({ text: row.body, who: row.player_name || "Opponent",
-                ini: chatInitials(row.player_name), color: "var(--green-500)" });
+                ini: chatInitials(row.player_name), color: "var(--green-500)",
+                rid: row.id, uid: row.user_id || null, matchId: row.match_id, key });
       if (!chatOpen) { _chatUnread = true; syncChatBtn(); }
     });
 }
@@ -17568,6 +17587,8 @@ function openChatBar() {
   document.body.classList.add("chat-open");
   elChatBar.classList.remove("hidden");
   elChatText.value = "";
+  const tn = document.getElementById("chat-terms");
+  if (tn) tn.classList.toggle("hidden", !!lsGet("golf.chatTermsOk", false));
   syncChatCount();
   syncChatBtn();
   setTimeout(() => { try { elChatText.focus(); } catch (e) {} }, 30);
@@ -17582,24 +17603,52 @@ function closeChatBar() {
 function submitChat() {
   const v = elChatText ? elChatText.value : "";
   closeChatBar();
-  if (v.trim()) sendChat(v);
+  if (v.trim()) { lsSet("golf.chatTermsOk", true); sendChat(v); }
 }
 function openChatLog() {
   renderChatLog();
   if (elChatLog) elChatLog.classList.remove("hidden");
 }
 function closeChatLog() { if (elChatLog) elChatLog.classList.add("hidden"); }
+function chatBlockFooter() {
+  const n = Object.keys(chatBlockedMap()).length;
+  return n ? `<div class="cl-foot">${n} blocked · <button class="cl-unblock">Unblock all</button></div>` : "";
+}
+async function reportChat(m) {
+  try {
+    const r = await fetch(LB_URL + "/rest/v1/chat_reports", {
+      method: "POST",
+      headers: authHeaders({ Prefer: "return=minimal" }),   // no public select: representation would error
+      body: JSON.stringify({ chat_id: m.id, match_id: m.matchId || null,
+        reporter_user_id: myUid() || null, reporter_name: chatMyName(),
+        reported_user_id: m.uid || null, reported_name: m.name || m.who || "", body: m.text }),
+    });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    m.reported = true;
+    renderChatLog();
+    showToast("Reported. Thanks.");
+  } catch (e) {
+    console.warn("chat report failed:", e);
+    showToast("Report failed — email us from Terms");
+  }
+}
 function renderChatLog() {
   const list = document.getElementById("cl-list");
   if (!list) return;
   if (!_chatLog.length) {
-    list.innerHTML = '<div class="cl-empty">Nothing said yet this round.</div>';
+    list.innerHTML = '<div class="cl-empty">Nothing said yet this round.</div>' + chatBlockFooter();
     return;
   }
-  list.innerHTML = _chatLog.map((m) =>
+  list.innerHTML = _chatLog.map((m, i) =>
     `<div class="cl-row${m.mine ? " cl-mine" : ""}">` +
     `<span class="cl-who">${esc(m.mine ? "You" : shortName(m.who || "Opp"))}</span>` +
-    `<span class="cl-txt">${esc(m.text)}</span></div>`).join("");
+    `<span class="cl-txt">${esc(m.text)}</span>` +
+    (m.id != null
+      ? `<span class="cl-acts">` +
+        (m.reported ? '<span class="cl-done">Reported</span>'
+                    : `<button class="cl-report" data-i="${i}">Report</button>`) +
+        `<button class="cl-block" data-i="${i}">Block</button></span>`
+      : "") + `</div>`).join("") + chatBlockFooter();
   list.scrollTop = list.scrollHeight;
 }
 
@@ -17620,6 +17669,24 @@ function renderChatLog() {
   document.addEventListener("pointerdown", (e) => {
     if (chatOpen && elChatBar && !elChatBar.contains(e.target)) closeChatBar();
   }, true);
+  const clList = document.getElementById("cl-list");
+  if (clList) clList.addEventListener("click", (e) => {
+    const t = e.target.closest && e.target.closest("button");
+    if (!t) return;
+    e.stopPropagation();
+    if (t.classList.contains("cl-unblock")) { lsSet("golf.chatBlocked", {}); renderChatLog(); return; }
+    const m = _chatLog[+t.dataset.i];
+    if (!m || m.id == null) return;
+    if (t.classList.contains("cl-block")) {
+      const key = m.key || ("n:" + String(m.name || m.who || "").toLowerCase());
+      const map = chatBlockedMap();
+      map[key] = { name: m.name || m.who || "", at: Date.now() };
+      lsSet("golf.chatBlocked", map);
+      _chatLog = _chatLog.filter((x) => x.key !== key);
+      renderChatLog();
+      showToast("Blocked " + (m.name || m.who || "player"));
+    } else if (t.classList.contains("cl-report") && LB_ON()) reportChat(m);
+  });
   const clClose = document.getElementById("cl-close");
   if (clClose) clClose.addEventListener("click", (e) => { e.stopPropagation(); closeChatLog(); });
   if (elChatLog) elChatLog.addEventListener("click", (e) => { if (e.target === elChatLog) closeChatLog(); });
@@ -17661,6 +17728,10 @@ window._chatDebug = {
   // TEST ONLY — walks the hole counter so the cooldown/cap gate can be asserted
   // without playing 9 real holes. Never called by game code.
   _setHolesPlayed: (n) => { round.holesPlayed = n | 0; },
+  // TEST ONLY — feeds rows through the same path Realtime/poll use.
+  inject: (rows) => onChatRows(rows),
+  openLog: () => openChatLog(),
+  get blocked() { return chatBlockedMap(); },
 };
 
 // `bot` (optional) = a BOTS entry: fixed identity + trait knobs instead of the
