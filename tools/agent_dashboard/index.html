@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agents</title>
+<style>
+:root{
+  color-scheme:light;
+  --page:#e9efec; --board:#ffffff; --ink:#12241d; --ink2:#53655d; --line:#d5dfda; --grid:#e6edea; --hover:#f3f7f5;
+  --main:#257de0; --sub:#00b894; --off:#c3cec9;
+  --good:#0aac23; --warn:#fbb315; --serious:#f18a59; --crit:#dc3c3d;
+  --action:#0e5a41; --action-ink:#ffffff; --label:290px;
+}
+@media (prefers-color-scheme:dark){:root{
+  color-scheme:dark;
+  --page:#0f1a16; --board:#17241f; --ink:#e8f0ec; --ink2:#9db0a7; --line:#2b3b34; --grid:#22312b; --hover:#1d2c26;
+  --main:#338ced; --sub:#00a888; --off:#43544c; --action:#8fd6b8; --action-ink:#0f1a16;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:15px/1.45 "Avenir Next",Avenir,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--main);outline-offset:2px;border-radius:3px}
+h1,h2,h3,p{margin:0}
+.wrap{max-width:1560px;margin:0 auto;padding:28px 32px 64px}
+header{display:flex;gap:24px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
+h1{font-size:34px;line-height:1.15;font-weight:600;letter-spacing:-.015em;text-wrap:balance}
+h2{font-size:18px;font-weight:600}
+.dim{color:var(--ink2)} .small{font-size:13px}
+.tools{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.range{display:flex;background:var(--board);border-radius:8px;padding:3px}
+.range button{padding:5px 12px;border-radius:6px;font-size:14px}
+.range button[aria-pressed=true]{background:var(--ink);color:var(--board)}
+.quiet{font-size:14px;text-decoration:underline;text-decoration-color:var(--off);text-underline-offset:3px}
+.quiet:hover{text-decoration-color:currentColor}
+.facts{display:flex;flex-wrap:wrap;gap:10px 40px;margin:20px 0 28px}
+.facts dt{font-size:13px;color:var(--ink2)} .facts dd{margin:0;font-size:20px;font-weight:600}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 350px;gap:36px;align-items:start}
+section+section{margin-top:32px} #alerts:empty{display:none} #alerts:empty+section{margin-top:0}
+.alerts{list-style:none;margin:10px 0 0;padding:0}
+.alerts li{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:12px;padding:12px 0;border-top:1px solid var(--line);align-items:start}
+.alerts li:last-child{border-bottom:1px solid var(--line)}
+.alerts b{font-weight:600}
+.btn{background:var(--action);color:var(--action-ink);border-radius:7px;padding:6px 13px;font-size:14px;font-weight:500;text-decoration:none;white-space:nowrap;display:inline-block}
+.btn:hover{filter:brightness(1.12)}
+.icon{width:16px;height:16px;flex:none;display:block;margin-top:3px}
+.board{background:var(--board);border-radius:12px;margin-top:12px;padding:16px 20px 12px}
+.row{display:grid;grid-template-columns:var(--label) minmax(0,1fr) 62px;column-gap:18px;align-items:center;width:100%}
+.legend{display:flex;gap:18px;font-size:13px;color:var(--ink2);flex-wrap:wrap}
+.legend i{display:inline-block;width:14px;height:8px;border-radius:3px;margin-right:6px}
+.boardhead{display:flex;justify-content:space-between;align-items:baseline;gap:16px;flex-wrap:wrap}
+.lane{padding:9px 0;border-top:1px solid var(--grid)}
+.lane:hover,.lane[aria-expanded=true]{background:var(--hover);box-shadow:-20px 0 0 var(--hover),20px 0 0 var(--hover)}
+.lane.child{padding:5px 0;border-top:0}
+.who{display:flex;gap:10px;min-width:0}
+.who>span{min-width:0}
+.child .who{padding-left:26px}
+.name,.now{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.name{font-weight:600} .child .name{font-weight:500;font-size:14px}
+.now{font-size:13px;color:var(--ink2)}
+.closed .name,.done .name{font-weight:500;color:var(--ink2)}
+.track{position:relative;height:18px} .child .track{height:12px}
+.track i{position:absolute;top:0;bottom:0;border-radius:4px;min-width:3px;background:var(--main)}
+.child .track i{background:var(--sub)}
+.track::after{content:"";position:absolute;right:0;top:-9px;bottom:-9px;border-right:1px solid var(--ink2);opacity:.45}
+.amount{text-align:right;font-size:13px;color:var(--ink2);white-space:nowrap}
+.multi{height:64px;position:relative} .multi svg{display:block;width:100%;height:100%;overflow:visible}
+.ymax{position:absolute;left:0;top:-2px;font-size:12px;color:var(--ink2);background:var(--board);padding-right:5px}
+.axis{position:relative;height:22px;font-size:12px;color:var(--ink2)}
+.axis span{position:absolute;top:3px;transform:translateX(-50%);white-space:nowrap}
+.axis span:first-child{transform:none}.axis span:last-child{transform:translateX(-100%)}
+.cross{position:absolute;top:0;bottom:0;width:1px;background:var(--ink2);pointer-events:none;display:none}
+.empty{padding:28px 0;color:var(--ink2)}
+.issues{list-style:none;margin:6px 0 22px;padding:0}
+.issues li{padding:11px 0;border-top:1px solid var(--line)}
+.issues a{text-decoration:none;font-weight:500}.issues a:hover{text-decoration:underline}
+.meta{display:flex;justify-content:space-between;gap:12px;margin-top:3px;font-size:13px;color:var(--ink2)}
+h3{font-size:14px;font-weight:600;margin-top:16px}
+.note{font-size:13px;color:var(--ink2);margin-top:4px}
+code{font:12px/1.5 ui-monospace,Menlo,monospace;background:var(--board);border-radius:5px;padding:8px 10px;display:block;margin:8px 0;overflow-wrap:anywhere}
+#panel{position:fixed;inset:0 0 0 auto;width:min(500px,100vw);background:var(--board);border-left:1px solid var(--line);overflow:auto;padding:26px 28px 48px;z-index:5}
+#panel[hidden]{display:none}
+#panel h2{font-size:22px;line-height:1.25;margin:0 0 6px}
+#panel h3{margin:24px 0 6px}
+#panel p{overflow-wrap:anywhere}
+.top{display:flex;justify-content:space-between;gap:16px;margin-bottom:18px;align-items:center}
+.pairs{display:grid;grid-template-columns:auto 1fr;gap:4px 18px;margin:16px 0 0;font-size:14px}
+.pairs dt{color:var(--ink2)} .pairs dd{margin:0;overflow-wrap:anywhere}
+.log{list-style:none;margin:0;padding:0;font-size:14px}
+.log li{display:grid;grid-template-columns:66px minmax(0,1fr);gap:12px;padding:6px 0;border-top:1px solid var(--grid);overflow-wrap:anywhere}
+.log time{color:var(--ink2);font-size:13px}
+.log .said,.log .you,.log .task{font-weight:500}
+#tip{position:fixed;z-index:9;pointer-events:none;background:var(--ink);color:var(--board);border-radius:7px;padding:7px 11px;font-size:13px;max-width:320px;display:none}
+#lost{background:var(--crit);color:#fff;padding:9px 32px;font-size:14px}
+@media (max-width:1100px){.cols{grid-template-columns:minmax(0,1fr)}:root{--label:220px}}
+@media (max-width:680px){
+  .axis span:nth-child(even){display:none}
+  .wrap{padding:20px 16px 48px} h1{font-size:27px} .facts{gap:12px 26px}
+  .row{grid-template-columns:minmax(0,1fr) auto;row-gap:7px} .row .track,.row .multi,.row .axis{grid-column:1/-1;grid-row:2}
+  .row .amount{grid-column:2;grid-row:1}
+  .alerts li{grid-template-columns:20px minmax(0,1fr)} .alerts .btn{grid-column:2;justify-self:start}
+}
+@media (forced-colors:active){.track i,.legend i{forced-color-adjust:none}}
+</style>
+</head>
+<body>
+<div id="lost" role="alert" hidden>Lost contact with the dashboard server. Start it again with: python3 tools/agent_dashboard/server.py</div>
+<div class="wrap">
+  <header>
+    <h1 id="headline">Reading transcripts</h1>
+    <div class="tools">
+      <button class="quiet" id="notify"></button>
+      <div class="range" id="range" role="group" aria-label="Time range"></div>
+    </div>
+  </header>
+  <dl class="facts" id="facts"></dl>
+  <div class="cols">
+    <main>
+      <section id="alerts"></section>
+      <section>
+        <div class="boardhead"><h2>Who is working on what</h2>
+          <div class="legend"><span><i style="background:var(--main)"></i>Agent working</span><span><i style="background:var(--sub)"></i>Subagent working</span></div></div>
+        <div class="board" id="board"></div>
+      </section>
+    </main>
+    <aside id="linear" aria-label="Linear issues"></aside>
+  </div>
+</div>
+<div id="panel" role="dialog" aria-label="Agent details" hidden></div>
+<div id="tip"></div>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const store = { get:(k,d)=>{try{return localStorage.getItem(k)??d}catch{return d}}, set:(k,v)=>{try{localStorage.setItem(k,v)}catch{}} };
+const RANGES = [[1,"1 hour"],[6,"6 hours"],[24,"24 hours"],[168,"7 days"]];
+let hours = +store.get("ad.hours", 6), open = null, showClosed = false, S = null, copied = null, steps = [], seen = null;
+if (!RANGES.some(r => r[0] === hours)) hours = 6;
+
+const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+function dur(s){ s = Math.max(0, Math.round(s)); if (s < 60) return s + "s"; const m = Math.round(s/60); if (m < 60) return m + "m";
+  const h = Math.floor(m/60); return h < 24 ? `${h}h ${m%60}m` : `${Math.floor(h/24)}d ${h%24}h`; }
+const num = n => n < 1000 ? String(n) : n < 1e6 ? (n/1e3).toFixed(n < 1e4 ? 1 : 0) + "k" : (n/1e6).toFixed(1) + "M";
+const clock = t => new Date(t*1000).toLocaleTimeString([], {hour:"numeric", minute:"2-digit"});
+const day = t => new Date(t*1000).toLocaleDateString([], {month:"short", day:"numeric"});
+const stamp = t => hours > 24 ? day(t) + ", " + clock(t) : clock(t);
+const model = m => String(m || "").replace(/^claude-/, "").replace(/-\d{8}$/, "").replace(/-(\d+)-(\d+)$/, " $1.$2").replace(/^./, c => c.toUpperCase());
+const worked = a => a.spans.reduce((n, [x, y]) => n + y - x, 0);
+
+const ICON = {
+  working:'<circle cx="8" cy="8" r="6" fill="var(--good)"/><path d="M6.6 5.2v5.6L11 8z" fill="#fff"/>',
+  needs:'<path d="M8 1.5 15 14H1z" fill="var(--warn)"/><path d="M8 6v4M8 11.4v1.2" stroke="#12241d" stroke-width="1.6"/>',
+  clash:'<path d="M8 1 15 8 8 15 1 8z" fill="var(--crit)"/><path d="M8 4.5v4.2M8 10v1.5" stroke="#fff" stroke-width="1.6"/>',
+  quiet:'<circle cx="8" cy="8" r="6.5" fill="var(--serious)"/><path d="M8 4.5V8l2.4 1.6" stroke="#12241d" stroke-width="1.5" fill="none"/>',
+  ready:'<circle cx="8" cy="8" r="5.5" fill="none" stroke="var(--main)" stroke-width="2"/><circle cx="8" cy="8" r="2" fill="var(--main)"/>',
+  done:'<path d="m3 8.5 3.2 3.2L13 5" fill="none" stroke="var(--ink2)" stroke-width="1.8"/>',
+  closed:'<circle cx="8" cy="8" r="5" fill="none" stroke="var(--off)" stroke-width="2"/>' };
+const LABEL = {working:"Working", needs:"Needs your answer", ready:"Waiting for your next message", done:"Finished", closed:"Closed"};
+const icon = (k, l) => `<svg class="icon" viewBox="0 0 16 16" role="img" aria-label="${esc(l || LABEL[k] || k)}">${ICON[k]}</svg>`;
+
+// Swap a region only when it changed, and keep keyboard focus where it was.
+const last = {};
+function paint(id, html){
+  if (last[id] === html) return; last[id] = html;
+  const el = $(id), f = el.contains(document.activeElement) ? document.activeElement.dataset.key : null;
+  el.innerHTML = html;
+  if (f) el.querySelector(`[data-key="${CSS.escape(f)}"]`)?.focus({preventScroll:true});
+}
+const everyone = () => S.sessions.flatMap(s => [s, ...s.subs]);
+
+// How many agents were working at each moment, as steps [time, count].
+function concurrency(){
+  const ev = everyone().flatMap(a => a.spans.flatMap(([x, y]) => [[x, 1], [y, -1]])).sort((p, q) => p[0]-q[0] || p[1]-q[1]);
+  const out = [[S.since, 0]]; let n = 0;
+  for (const [t, d] of ev){ n += d; if (out.at(-1)[0] === t) out.at(-1)[1] = n; else out.push([t, n]); }
+  return out;
+}
+
+function facts(){
+  let any = 0, total = 0, peak = 0;
+  steps.forEach(([t, n], i) => { const d = (steps[i+1]?.[0] ?? S.now) - t; total += n*d; if (n > 0) any += d; peak = Math.max(peak, n); });
+  const all = everyone(), out = all.reduce((n, a) => n + a.output, 0);
+  const rows = [
+    ["Time with an agent working", Math.round(100*any/(S.now - S.since)) + "%", "Share of the selected range when at least one agent or subagent was working"],
+    ["Agent time", dur(total), "Working time added up across every agent and subagent"],
+    ["Working at once", any ? `${(total/any).toFixed(1)} average, ${peak} peak` : "None", "Average is over the time when anything was working"],
+    ["Your typical reply time", S.replyMedian == null ? "No replies yet" : dur(S.replyMedian), `Median time from an agent finishing to your next message (${plural(S.replyCount, "reply").replace("replys","replies")}). Waits over 2 hours are left out.`],
+    ["Tokens written", num(out), "Output tokens across every agent and subagent"]];
+  paint("facts", rows.map(([k, v, tip]) => `<div data-tip="${esc(tip)}"><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join(""));
+}
+
+function headline(){
+  const w = S.sessions.filter(s => s.state === "working").length;
+  const sub = S.sessions.flatMap(s => s.subs).filter(s => s.state === "working").length;
+  const wait = S.alerts.filter(a => a.kind === "needs" || a.kind === "ready").length;
+  let t = w || sub ? `${plural(w, "agent")}${sub ? ` and ${plural(sub, "subagent")}` : ""} working` : "No agents are working";
+  if (wait) t += `, ${wait} waiting on you`;
+  paint("headline", esc(t));
+  document.title = (wait ? `(${wait}) ` : "") + (w + sub ? `${w + sub} working` : "Agents idle");
+}
+
+function alerts(){
+  if (!S.alerts.length) return paint("alerts", "");
+  const why = {needs:"Needs your answer", ready:"Finished, waiting for you", quiet:"Gone quiet", clash:"Two agents, one file"};
+  paint("alerts", `<h2>Needs attention</h2><ul class="alerts">` + S.alerts.map(a => {
+    const s = S.sessions.find(s => s.id === a.id || s.subs.some(c => c.id === a.id));
+    return `<li>${icon(a.kind, why[a.kind])}<div><b>${esc(a.title)}</b> <span class="dim small">${why[a.kind]}, ${dur(S.now - a.since)} ago</span><p class="dim small">${esc(a.text)}</p></div>` +
+      (s?.link ? `<a class="btn" data-key="a${esc(a.id)}" href="${esc(s.link)}">Open session</a>` : `<button class="btn" data-open="${esc(a.id)}" data-key="a${esc(a.id)}">Show details</button>`) + `</li>`;
+  }).join("") + "</ul>");
+}
+
+const pct = t => 100*(t - S.since)/(S.now - S.since);
+function track(a){
+  return `<span class="track">` + a.spans.map(([x, y]) =>
+    `<i style="left:min(${pct(x).toFixed(2)}%,100% - 3px);width:${(pct(y)-pct(x)).toFixed(2)}%" data-tip="${esc(`${a.title}: worked ${dur(y-x)}, ${stamp(x)} to ${y >= S.now - 3 ? "now" : stamp(y)}`)}"></i>`).join("") + `</span>`;
+}
+function lane(a, depth){
+  const now = a.state === "working" || a.state === "needs" ? `${a.current}` :
+    a.state === "ready" ? "Waiting for your next message" : `${LABEL[a.state]} ${dur(S.now - a.last)} ago`;
+  return `<button class="row lane ${depth ? "child" : ""} ${a.state}" data-open="${esc(a.id)}" data-key="${esc(a.id)}" aria-expanded="${open === a.id}">
+    <span class="who" ${depth > 1 ? `style="padding-left:${26*depth}px"` : ""}>${icon(a.state)}<span><span class="name">${esc(a.title)}</span><span class="now">${esc(now)}</span></span></span>
+    ${track(a)}<span class="amount" data-tip="Working time in this range">${dur(worked(a))}</span></button>`;
+}
+function family(s){
+  const ids = new Set(s.subs.map(c => c.id));
+  const kids = (p, d) => s.subs.filter(c => (ids.has(c.parent) ? c.parent : null) === p).map(c => lane(c, d) + kids(c.id, d+1)).join("");
+  return lane(s, 0) + kids(null, 1);
+}
+function board(){
+  const openS = S.sessions.filter(s => s.state !== "closed"), closed = S.sessions.filter(s => s.state === "closed");
+  if (!S.sessions.length) return paint("board", `<p class="empty">No agents in this range. Start a Claude Code session and it appears here within 2 seconds.</p>`);
+  const max = Math.max(1, ...steps.map(s => s[1])), y = n => 60 - 56*n/max;
+  let d = `M0 ${y(0)}`;
+  steps.forEach(([t, n], i) => { const x = pct(t)*10; d += `H${x.toFixed(1)}V${y(n).toFixed(1)}`; });
+  d += `H1000`;
+  const ticks = [0,.25,.5,.75,1].map(f => `<span style="left:${f*100}%">${f === 1 ? "Now" : hours > 24 ? day(S.since + f*(S.now-S.since)) : clock(S.since + f*(S.now-S.since))}</span>`).join("");
+  paint("board", `
+    <div class="row"><span class="small dim">Agents and subagents working at once</span>
+      <div class="multi" id="multi"><svg viewBox="0 0 1000 64" preserveAspectRatio="none" role="img" aria-label="Agents working at once, peak ${max}">
+        <path d="M0 4H1000M0 60H1000" stroke="var(--grid)" vector-effect="non-scaling-stroke"/>
+        <path d="${d}V60H0Z" fill="var(--ink2)" opacity=".16"/><path d="${d}" fill="none" stroke="var(--ink2)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>
+        <span class="ymax">${max}</span><span class="cross"></span></div><span></span></div>
+    <div class="row"><span></span><div class="axis">${ticks}</div><span></span></div>` +
+    openS.map(family).join("") + (openS.length ? "" : `<p class="empty">No sessions are open right now.</p>`) +
+    (closed.length ? `<div class="lane"><button class="quiet dim" data-closed data-key="closed" aria-expanded="${showClosed}">${showClosed ? "Hide" : "Show"} ${plural(closed.length, "closed session")}</button></div>` + (showClosed ? closed.map(family).join("") : "") : ""));
+}
+
+const PRI = {1:"Urgent", 2:"High", 3:"Medium", 4:"Low", 0:"No priority"};
+function linear(){
+  const L = S.linear, on = id => S.sessions.filter(s => s.state !== "closed" && s.issues.includes(id));
+  if (L.mode === "none") return paint("linear", `<h2>Linear</h2><p class="note">Not connected.</p>${connect()}`);
+  const item = i => { const who = on(i.id);
+    return `<li><a href="${/^https:\/\/linear\.app\//.test(i.url) ? esc(i.url) : "#"}" target="_blank" rel="noopener" data-key="l${esc(i.id)}">${esc(i.title)}</a>
+      <div class="meta"><span>${esc(i.id)}, ${PRI[i.priority] || ""}</span>${who.length ? `<button class="quiet" data-open="${esc(who[0].id)}">${esc(who[0].state === "working" ? "Agent working" : "Agent open")}</button>` :
+        `<button class="quiet" data-copy="${esc(i.id)}" data-key="c${esc(i.id)}">${copied === i.id ? "Copied" : "Copy prompt"}</button>`}</div></li>`; };
+  const rank = i => i.priority || 9;
+  const active = L.issues.filter(i => i.stateType === "started" || on(i.id).length).sort((a, b) => rank(a)-rank(b));
+  const next = L.issues.filter(i => !active.includes(i)).sort((a, b) => rank(a)-rank(b));
+  const idle = active.filter(i => !on(i.id).length).length;
+  paint("linear", `<h2>Linear</h2>
+    <p class="note">${L.mode === "live" ? `Updated ${clock(L.asOf)}` : `Saved copy from ${day(L.asOf)}, not live`}</p>
+    ${L.error ? `<p class="note">Could not reach Linear: ${esc(L.error)}</p>` : ""}${L.mode === "live" ? "" : connect()}
+    <h3>In progress</h3>${idle ? `<p class="note">${plural(idle, "issue")} with no open agent</p>` : ""}
+    ${active.length ? `<ul class="issues">${active.map(item).join("")}</ul>` : `<p class="note">Nothing in progress. Pick one below.</p>`}
+    <h3>Next up</h3><p class="note">Paste a copied prompt into a new session to start it.</p><ul class="issues">${next.slice(0, 7).map(item).join("")}</ul>
+    ${next.length > 7 ? `<p class="note">${next.length - 7} more in Linear</p>` : ""}`);
+}
+let connectOpen = false;
+const connect = () => `<button class="quiet" data-connect data-key="connect" aria-expanded="${connectOpen}">Make it live</button>` + (connectOpen ? `
+  <p class="note">Create a personal API key in Linear under Settings, Security &amp; access. Then run this in Terminal and paste the key when asked. It is stored in your Mac's Keychain.</p>
+  <code>security add-generic-password -a "$USER" -s agent-dashboard-linear -w</code><p class="note">Issues go live within a minute.</p>` : "");
+
+function panel(){
+  const el = $("panel"), a = open && everyone().find(x => x.id === open);
+  el.hidden = !a; if (!a) return;
+  const s = S.sessions.find(x => x === a || x.subs.includes(a)), top = el.scrollTop;
+  const pairs = [["Status", LABEL[a.state] + (a.state === "working" ? `, on this step ${dur(S.now - a.currentSince)}` : "")], a !== s && ["Started by", s.title], a.kind && ["Type", a.kind],
+    ["Model", model(a.model)], ["Project", a.project], ["Branch", a.branch], a.issues?.length && ["Issues", a.issues.join(", ")],
+    ["Working time", dur(worked(a))], ["Tool calls", `${a.tools}${a.errors ? `, ${plural(a.errors, "error")}` : ""}`],
+    ["Tokens", `${num(a.output)} written, ${num(a.fresh)} newly read`], ["Started", day(a.first) + ", " + clock(a.first)]].filter(p => p && p[1]);
+  paint("panel", `<div class="top">${s.link ? `<a class="btn" href="${esc(s.link)}" data-key="plink">Open session</a>` : "<span></span>"}<button class="quiet" data-close data-key="close">Close</button></div>
+    <h2>${esc(a.title)}</h2>${a.current ? `<p class="dim">${esc(a.current)}</p>` : ""}
+    <dl class="pairs">${pairs.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
+    ${a.prompt ? `<h3>${a === s ? "Your latest message" : "Assignment"}</h3><p>${esc(a.prompt)}</p>` : ""}
+    ${a.said ? `<h3>Last thing it said</h3><p>${esc(a.said)}</p>` : ""}
+    ${a.files.length ? `<h3>Files changed</h3>${a.files.map(f => `<p class="small" title="${esc(f)}">${esc(f.split("/").slice(-3).join("/"))}</p>`).join("")}` : ""}
+    <h3>Recent activity</h3><ol class="log">${a.log.map(l => `<li><time>${clock(l.t)}</time><span class="${esc(l.k)}">${l.k === "error" ? "Error: " : l.k === "you" ? "You: " : ""}${esc(l.text)}</span></li>`).join("")}</ol>`);
+  el.scrollTop = top;
+}
+
+function notifyNew(){
+  const cur = new Map(S.alerts.map(a => [`${a.kind}:${a.id}:${Math.round(a.since)}`, a]));
+  if (seen && store.get("ad.notify") === "1" && "Notification" in window && Notification.permission === "granted")
+    for (const [k, a] of cur) if (!seen.has(k)) new Notification(a.title, {body: a.kind === "ready" ? "Finished. Waiting for your next message." : a.text, tag: k});
+  seen = new Set(cur.keys());
+}
+function controls(){
+  paint("range", RANGES.map(([h, l]) => `<button data-hours="${h}" data-key="h${h}" aria-pressed="${h === hours}">${l}</button>`).join(""));
+  const b = $("notify"), can = "Notification" in window;
+  b.hidden = !can || Notification.permission === "denied";
+  b.textContent = can && Notification.permission === "granted" && store.get("ad.notify") === "1" ? "Turn off alerts" : "Alert me when an agent needs me";
+}
+function render(){ if (!S) return; steps = concurrency(); headline(); facts(); alerts(); board(); linear(); panel(); }
+
+let turn = 0;
+async function tick(){
+  const mine = ++turn;
+  try {
+    const r = await fetch(`/api/state?hours=${hours}`); if (!r.ok) throw 0;
+    const d = await r.json(); if (mine !== turn) return;
+    S = d; $("lost").hidden = true; notifyNew(); render();
+  } catch (e) { if (e instanceof Error && !(e instanceof TypeError && /fetch/i.test(e.message))) console.error(e); $("lost").hidden = false; }
+}
+
+let opener = null;
+document.addEventListener("click", async e => {
+  const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
+  if (d.hours){ hours = +d.hours; store.set("ad.hours", hours); controls(); tick(); }
+  else if (d.open){ open = open === d.open ? null : d.open; opener = d.open; last.panel = null; render(); if (open){ $("panel").scrollTop = 0; $("panel").querySelector("[data-close]")?.focus(); } }
+  else if ("close" in d) close();
+  else if ("closed" in d){ showClosed = !showClosed; render(); }
+  else if ("connect" in d){ connectOpen = !connectOpen; render(); }
+  else if (d.copy){
+    const i = S.linear.issues.find(i => i.id === d.copy);
+    await navigator.clipboard.writeText(`Work on ${i.id}: ${i.title}\n\nRead the issue in Linear first (${i.url}). Set it to In Progress, check that it is still relevant to the current code, then do the work. When finished, comment on the issue with what changed and how it was verified.`);
+    copied = i.id; render(); setTimeout(() => { copied = null; render(); }, 1800);
+  } else if (b.id === "notify"){
+    if (Notification.permission !== "granted") store.set("ad.notify", await Notification.requestPermission() === "granted" ? "1" : "0");
+    else store.set("ad.notify", store.get("ad.notify") === "1" ? "0" : "1");
+    controls();
+  }
+});
+function close(){ open = null; render(); document.querySelector(`#board [data-key="${CSS.escape(opener || "")}"]`)?.focus(); }
+addEventListener("keydown", e => { if (e.key === "Escape" && open) close(); });
+
+const tip = $("tip");
+function showTip(text, x, y){ tip.textContent = text; tip.style.display = "block"; const w = tip.offsetWidth;
+  tip.style.left = Math.max(8, Math.min(innerWidth - w - 8, x + 12)) + "px"; tip.style.top = Math.max(8, y - tip.offsetHeight - 12) + "px"; }
+addEventListener("mousemove", e => {
+  const m = e.target.closest?.("#multi"), cross = document.querySelector("#multi .cross");
+  if (cross) cross.style.display = "none";
+  if (m && S){
+    const r = m.getBoundingClientRect(), f = (e.clientX - r.left)/r.width, t = S.since + f*(S.now - S.since);
+    let n = 0; for (const s of steps) if (s[0] <= t) n = s[1];
+    const who = everyone().filter(a => a.spans.some(([x, y]) => x <= t && t <= y)).map(a => a.title).slice(0, 5);
+    cross.style.display = "block"; cross.style.left = f*100 + "%";
+    return showTip(`${stamp(t)}: ${n} working${who.length ? ". " + who.join(", ") : ""}`, e.clientX, e.clientY);
+  }
+  const el = e.target.closest?.("[data-tip]");
+  if (el) showTip(el.dataset.tip, e.clientX, e.clientY); else tip.style.display = "none";
+});
+controls(); tick(); setInterval(tick, 2000);
+</script>
+</body>
+</html>

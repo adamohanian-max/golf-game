@@ -28,3 +28,6 @@ ios/App/Pods/
 ios/App/build/
 ios/App/Podfile.lock
 DerivedData/
+
+# Agent dashboard: saved Linear issues (private, and this repo is served publicly)
+tools/agent_dashboard/linear.local.json
